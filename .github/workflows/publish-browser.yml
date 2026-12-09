@@ -1,19 +1,30 @@
-# Menerbitkan ekstensi browser Lokashaka ke Microsoft Edge Add-ons lewat Edge Add-ons API v1.1 (API key).
-# Jalankan: push tag `v<versi>` (mis. v1.0.4) -> zip folder extension/, upload ke draft, lalu kirim untuk ditinjau.
-# Atau tombol "Run workflow" di tab Actions (pilih upload saja atau upload + publish).
-# Versi di extension/manifest.json harus lebih tinggi dari versi terakhir di Edge, dan item tidak sedang "In review"
-# (submission baru ditolak selama tinjauan sebelumnya belum selesai).
+# Menerbitkan ekstensi browser Lokashaka (folder extension/, zip yang sama) ke dua toko:
+#   - Chrome Web Store (chrome) : Chrome Web Store API v2, service account
+#   - Edge Add-ons     (edge)   : Edge Add-ons API v1.1, API key
+# Jalankan: push tag `v<versi>` (mis. v1.0.4) -> upload ke draft lalu kirim untuk ditinjau di KEDUA toko.
+# Atau tombol "Run workflow" di tab Actions: pilih toko (both, chrome, edge) dan upload saja atau upload + publish.
+# Versi di extension/manifest.json harus lebih tinggi dari versi terakhir di toko tujuan. Edge menolak kiriman baru
+# selama item masih "In review".
 #
 # Secrets (Settings > Secrets and variables > Actions > Repository secrets), diisi pemilik:
-#   EDGE_PRODUCT_ID   Product ID item Lokashaka (Partner Center > Edge > Lokashaka > Extension overview / URL dashboard)
+#   CWS_SERVICE_ACCOUNT_JSON  isi lengkap file JSON service account (deploy/secrets/cws-service-account.json)
+#   EDGE_PRODUCT_ID   Product ID item Lokashaka (URL dashboard Partner Center > Edge > Lokashaka)
 #   EDGE_CLIENT_ID    Client ID dari Partner Center > Edge > Publish API
 #   EDGE_API_KEY      API key dari halaman Publish API yang sama (berlaku 72 hari; perbarui sebelum kedaluwarsa)
-#   EDGE_CERTIFICATION_NOTES  (opsional) catatan untuk reviewer, termasuk akun uji
-name: Publish to Edge Add-ons
+#   EDGE_CERTIFICATION_NOTES  (opsional) catatan untuk reviewer Edge, termasuk akun uji
+name: Publish browser extension
 
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: "Toko tujuan"
+        type: choice
+        default: both
+        options:
+          - both
+          - chrome
+          - edge
       publish:
         description: "Kirim untuk ditinjau setelah upload (false = upload ke draft saja)"
         type: boolean
@@ -26,11 +37,47 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-edge
+  group: publish-browser
   cancel-in-progress: false
 
 jobs:
+  chrome:
+    if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'chrome'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek secret dan versi
+        run: |
+          [ -n "$CWS_SERVICE_ACCOUNT_JSON" ] || { echo "::error::Secret CWS_SERVICE_ACCOUNT_JSON belum diisi"; exit 1; }
+          VERSION=$(jq -r .version extension/manifest.json)
+          echo "Versi di manifest: $VERSION"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} tidak sama dengan v${VERSION}"; exit 1
+          fi
+          test "$(ls extension/characters | wc -l)" -ge 7
+
+      - name: Kemas zip
+        run: |
+          cd extension
+          zip -r -X -q "${RUNNER_TEMP}/lokashaka-browser.zip" .
+          unzip -l "${RUNNER_TEMP}/lokashaka-browser.zip" | tail -1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Upload (dan kirim untuk ditinjau) ke Chrome Web Store
+        run: |
+          pip install -q google-auth requests
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.publish }}" = "true" ]; then FLAG=--publish; fi
+          python .github/scripts/cws_publish.py "${RUNNER_TEMP}/lokashaka-browser.zip" $FLAG
+
   edge:
+    if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'edge'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -58,14 +105,14 @@ jobs:
       - name: Kemas zip
         run: |
           cd extension
-          zip -r -X -q "${RUNNER_TEMP}/lokashaka-edge.zip" .
-          unzip -l "${RUNNER_TEMP}/lokashaka-edge.zip" | tail -1
+          zip -r -X -q "${RUNNER_TEMP}/lokashaka-browser.zip" .
+          unzip -l "${RUNNER_TEMP}/lokashaka-browser.zip" | tail -1
 
       - name: Upload ke draft
         run: |
           code=$(curl -sS -o resp.txt -D headers.txt -w '%{http_code}' -X POST "$API/submissions/draft/package" \
             -H "Authorization: ApiKey $API_KEY" -H "X-ClientID: $CLIENT_ID" -H "Content-Type: application/zip" \
-            --data-binary @"${RUNNER_TEMP}/lokashaka-edge.zip")
+            --data-binary @"${RUNNER_TEMP}/lokashaka-browser.zip")
           [ "$code" = "202" ] || { echo "::error::Upload gagal (HTTP $code)"; cat resp.txt; exit 1; }
           op=$(grep -i '^location:' headers.txt | tr -d '\r' | awk '{print $2}' | sed 's#.*/##')
           echo "Operation: $op"
