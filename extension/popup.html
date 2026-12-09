@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Lokashaka</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <img src="assets/icon48.png" alt="">
+  <div>
+    <h1>Lokashaka</h1>
+    <p id="status"></p>
+  </div>
+</header>
+
+<form id="signin" hidden>
+  <label for="email" data-t="email"></label>
+  <input id="email" type="email" autocomplete="email" required>
+  <label for="password" data-t="password"></label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <p id="error" role="alert" hidden></p>
+  <button type="submit" id="signin-btn" data-t="signin"></button>
+  <p class="links">
+    <a href="https://lokashaka.id/register" target="_blank" data-t="create"></a>
+    <a href="https://lokashaka.id/forgot-password" target="_blank" data-t="forgot"></a>
+  </p>
+</form>
+
+<main id="main" hidden>
+  <label class="row power">
+    <span><b data-t="power"></b><small id="power-note"></small></span>
+    <input type="checkbox" id="power" class="switch">
+  </label>
+  <div id="settings">
+  <label class="row" id="character-row">
+    <span data-t="character"></span>
+    <select id="character"></select>
+  </label>
+  <section id="characters"></section>
+
+  <label class="row">
+    <span data-t="where"></span>
+    <select id="mode">
+      <option value="auto" data-t="where_auto"></option>
+      <option value="page" data-t="where_page"></option>
+      <option value="desktop" data-t="where_desktop"></option>
+    </select>
+  </label>
+  <label class="row">
+    <span><span data-t="on_site"></span> <b id="site"></b></span>
+    <input type="checkbox" id="site-on" class="switch">
+  </label>
+  <label class="row">
+    <span data-t="size"></span>
+    <select id="scale">
+      <option value="0.55" data-t="small"></option>
+      <option value="0.7" data-t="medium"></option>
+      <option value="0.85" data-t="large"></option>
+    </select>
+  </label>
+  <label class="row">
+    <span data-t="reactions"></span>
+    <input type="checkbox" id="reactions" class="switch">
+  </label>
+  <label class="row">
+    <span data-t="quiet"></span>
+    <input type="checkbox" id="mute" class="switch">
+  </label>
+  <label class="row">
+    <span data-t="language"></span>
+    <select id="language">
+      <option value="en">English</option>
+      <option value="id">Indonesia</option>
+    </select>
+  </label>
+  </div>
+  <p class="links"><button type="button" id="signout" class="link" data-t="signout"></button></p>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>
