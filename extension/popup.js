@@ -1,7 +1,7 @@
 // Lokashaka toolbar popup: sign in, switch characters on or off, and settings.
 // hidden: not on sale yet, so it only appears for accounts that already own it (all seven characters are on sale now)
 const CHARACTERS = [{ id: 'nina', name: 'Nina' }, { id: 'wulan', name: 'Wulan' }, { id: 'putri', name: 'Putri' }, { id: 'mika', name: 'Mika' }, { id: 'sena', name: 'Sena' }, { id: 'reza', name: 'Reza' }, { id: 'adit', name: 'Adit' }];
-const DEFAULTS = { mode: 'auto', scale: 0.7, disabledSites: [], reactions: true, mute: false, language: 'en', power: true, character: 'auto' };
+const DEFAULTS = { mode: 'auto', scale: 0.7, disabledSites: [], reactions: true, mute: false, language: 'en', power: true, character: 'auto', natal: false };
 const $ = (id) => document.getElementById(id);
 
 const TEXT = {
@@ -11,7 +11,7 @@ const TEXT = {
     on_site: 'Active on', this_page: 'this page', size: 'Size', small: 'Small', medium: 'Medium', large: 'Large',
     reactions: 'Browser reactions', quiet: 'Quiet mode (poses only)', language: 'Language', owned: 'Owned', get: 'Get',
     locked: 'Not owned yet', not_signed: 'Sign in to bring your characters here', offline: "Can't reach lokashaka.id. Check your connection.",
-    desktop_on: 'Desktop app is running', power: 'Lokashaka in this browser', power_on: 'On',
+    desktop_on: 'Desktop app is running', christmas: 'Mika: Christmas outfit', power: 'Lokashaka in this browser', power_on: 'On',
     power_off: 'Off: no character and no reactions here', character: 'Character',
     char_auto: 'Automatic (follow desktop app)', showing: 'Showing here',
   },
@@ -21,7 +21,7 @@ const TEXT = {
     on_site: 'Aktif di', this_page: 'halaman ini', size: 'Ukuran', small: 'Kecil', medium: 'Sedang', large: 'Besar',
     reactions: 'Reaksi browser', quiet: 'Mode diam (cuma gaya)', language: 'Bahasa', owned: 'Dimiliki', get: 'Dapatkan',
     locked: 'Belum dimiliki', not_signed: 'Masuk untuk membawa karaktermu ke sini', offline: 'Tidak bisa terhubung ke lokashaka.id. Cek koneksimu.',
-    desktop_on: 'Aplikasi desktop menyala', power: 'Lokashaka di browser ini', power_on: 'Nyala',
+    desktop_on: 'Aplikasi desktop menyala', christmas: 'Mika: baju Natal', power: 'Lokashaka di browser ini', power_on: 'Nyala',
     power_off: 'Mati: tidak ada karakter dan reaksi di sini', character: 'Karakter',
     char_auto: 'Otomatis (ikut aplikasi desktop)', showing: 'Tampil di sini',
   },
@@ -116,6 +116,8 @@ async function render() {
   $('reactions').checked = s.reactions;
   $('mute').checked = s.mute;
   $('language').value = lang;
+  $('natal').checked = s.natal;
+  $('natal-row').hidden = !(acc.owned || []).includes('mika');
   $('site').textContent = site || t('this_page');
   $('site-on').checked = !s.disabledSites.includes(site);
   $('site-on').disabled = !site;
@@ -160,6 +162,7 @@ $('mode').addEventListener('change', () => chrome.storage.local.set({ mode: $('m
 $('scale').addEventListener('change', () => chrome.storage.local.set({ scale: Number($('scale').value) }));
 $('reactions').addEventListener('change', () => chrome.storage.local.set({ reactions: $('reactions').checked }));
 $('mute').addEventListener('change', () => chrome.storage.local.set({ mute: $('mute').checked }));
+$('natal').addEventListener('change', () => chrome.storage.local.set({ natal: $('natal').checked }));
 $('language').addEventListener('change', async () => {
   await chrome.storage.local.set({ language: $('language').value });
   render();

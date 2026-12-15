@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lokashaka",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Your Lokashaka characters keep you company while you browse: they react to downloads and page errors, and love headpats.",
   "homepage_url": "https://lokashaka.id",
   "icons": {

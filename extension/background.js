@@ -7,7 +7,7 @@ const DESKTOP_PORTS = [47400, 47401, 47402, 47403, 47404, 47405, 47406, 47407];
 const OFFLINE_DAYS = 30;
 const MANY_TABS = 25;
 // power: the popup's main switch (off = no character and no reactions). character: 'auto' follows the desktop app, or a fixed owned id
-const DEFAULTS = { mode: 'auto', scale: 0.7, disabledSites: [], reactions: true, mute: false, language: 'en', power: true, character: 'auto' };
+const DEFAULTS = { mode: 'auto', scale: 0.7, disabledSites: [], reactions: true, mute: false, language: 'en', natal: false, power: true, character: 'auto' };
 const ACCOUNT_KEYS = ['token', 'email', 'installId', 'owned', 'ownedAt'];
 
 // The sign-in token stays out of reach of content scripts; pages only ever see the "view" published below.
@@ -54,7 +54,7 @@ async function publish() {
   await chrome.storage.session.set({
     view: {
       active: await activeCharacter(),
-      mode: s.mode, scale: s.scale, disabledSites: s.disabledSites, mute: s.mute, language: s.language,
+      mode: s.mode, scale: s.scale, disabledSites: s.disabledSites, mute: s.mute, language: s.language, natal: s.natal,
     },
   });
 }
