@@ -1,8 +1,10 @@
-# Menerbitkan ekstensi browser Lokashaka (folder extension/, zip yang sama) ke dua toko:
+# Menerbitkan ekstensi browser Lokashaka (folder extension/) ke tiga toko:
 #   - Chrome Web Store (chrome) : Chrome Web Store API v2, service account
-#   - Edge Add-ons     (edge)   : Edge Add-ons API v1.1, API key
-# Jalankan: push tag `v<versi>` (mis. v1.0.4) -> upload ke draft lalu kirim untuk ditinjau di KEDUA toko.
-# Atau tombol "Run workflow" di tab Actions: pilih toko (both, chrome, edge) dan upload saja atau upload + publish.
+#   - Edge Add-ons     (edge)   : Edge Add-ons API v1.1, API key (zip yang sama dengan Chrome)
+#   - Firefox Add-ons  (firefox): web-ext sign, API key AMO (paketnya dibuat dari extension/ oleh build_firefox.py)
+# Jalankan: push tag `v<versi>` (mis. v1.0.4) -> upload ke draft lalu kirim untuk ditinjau di SEMUA toko.
+# Atau tombol "Run workflow" di tab Actions: pilih toko (all, both = chrome + edge, chrome, edge, firefox) dan upload saja
+# atau upload + publish. AMO tidak punya draft: tanpa publish, job Firefox hanya membuat dan memeriksa paketnya.
 # Versi di extension/manifest.json harus lebih tinggi dari versi terakhir di toko tujuan. Edge menolak kiriman baru
 # selama item masih "In review".
 #
@@ -12,6 +14,8 @@
 #   EDGE_CLIENT_ID    Client ID dari Partner Center > Edge > Publish API
 #   EDGE_API_KEY      API key dari halaman Publish API yang sama (berlaku 72 hari; perbarui sebelum kedaluwarsa)
 #   EDGE_CERTIFICATION_NOTES  (opsional) catatan untuk reviewer Edge, termasuk akun uji
+#   AMO_JWT_ISSUER    "JWT issuer" dari https://addons.mozilla.org/developers/addon/api/key/
+#   AMO_JWT_SECRET    "JWT secret" dari halaman yang sama
 name: Publish browser extension
 
 on:
@@ -20,11 +24,13 @@ on:
       target:
         description: "Toko tujuan"
         type: choice
-        default: both
+        default: all
         options:
+          - all
           - both
           - chrome
           - edge
+          - firefox
       publish:
         description: "Kirim untuk ditinjau setelah upload (false = upload ke draft saja)"
         type: boolean
@@ -42,7 +48,7 @@ concurrency:
 
 jobs:
   chrome:
-    if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'chrome'
+    if: github.event_name == 'push' || contains(fromJSON('["all","both","chrome"]'), inputs.target)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -77,7 +83,7 @@ jobs:
           python .github/scripts/cws_publish.py "${RUNNER_TEMP}/lokashaka-browser.zip" $FLAG
 
   edge:
-    if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'edge'
+    if: github.event_name == 'push' || contains(fromJSON('["all","both","edge"]'), inputs.target)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -151,3 +157,46 @@ jobs:
             esac
           done
           echo "::error::Publish belum selesai setelah 5 menit"; jq . status.json; exit 1
+
+  firefox:
+    if: github.event_name == 'push' || contains(fromJSON('["all","firefox"]'), inputs.target)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WEB_EXT: web-ext@10.10.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek versi
+        run: |
+          VERSION=$(jq -r .version extension/manifest.json)
+          echo "Versi di manifest: $VERSION"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} tidak sama dengan v${VERSION}"; exit 1
+          fi
+          test "$(ls extension/characters | wc -l)" -ge 7
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Buat dan periksa paket Firefox
+        run: |
+          python .github/scripts/build_firefox.py extension "${RUNNER_TEMP}/firefox"
+          npx --yes "$WEB_EXT" lint --source-dir "${RUNNER_TEMP}/firefox"
+
+      - name: Kirim untuk ditinjau ke Firefox Add-ons
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          [ -n "$WEB_EXT_API_KEY" ] || { echo "::error::Secret AMO_JWT_ISSUER belum diisi"; exit 1; }
+          [ -n "$WEB_EXT_API_SECRET" ] || { echo "::error::Secret AMO_JWT_SECRET belum diisi"; exit 1; }
+          # approval-timeout 0: jangan menunggu persetujuan, cukup sampai kiriman diterima
+          npx --yes "$WEB_EXT" sign --channel listed --approval-timeout 0 \
+            --source-dir "${RUNNER_TEMP}/firefox" --artifacts-dir "${RUNNER_TEMP}/amo"
