@@ -171,12 +171,16 @@
   }
 
   // ---------- gambar ----------
-  // skin Natal (baris xm-* di spritesheet Mika); pose tanpa versi Natal tetap pakai baju biasa
-  const NATAL = { idle: 'xm-idle', waving: 'xm-waving', 'running-right': 'xm-running-right', 'running-left': 'xm-running-left',
-    shy: 'xm-shy', sitting: 'xm-sitting', headpat: 'xm-headpat', jumping: 'xm-waving', success: 'xm-waving',
-    stretching: 'xm-waving', waiting: 'xm-idle', review: 'xm-idle', lonely: 'xm-idle', sulking: 'xm-idle' };
-  let christmas = false;
-  const wear = (name) => (christmas && S[NATAL[name]] && S[NATAL[name]].row < rows ? NATAL[name] : name);
+  // baju lain (baris xm-* = Natal, bt-* = batik); pose tanpa versi baju itu tetap pakai baju biasa
+  const ALT = { idle: 'idle', waving: 'waving', 'running-right': 'running-right', 'running-left': 'running-left',
+    shy: 'shy', sitting: 'sitting', headpat: 'headpat', jumping: 'waving', success: 'waving',
+    stretching: 'waving', waiting: 'idle', review: 'idle', lonely: 'idle', sulking: 'idle' };
+  const PREFIX = { natal: 'xm-', batik: 'bt-' };
+  let outfit = 'normal';
+  const wear = (name) => {
+    const alt = PREFIX[outfit] + ALT[name];
+    return S[alt] && S[alt].row < rows ? alt : name;
+  };
 
   function draw() {
     const name = pet.shown;
@@ -452,7 +456,7 @@
       await chrome.storage.session.get(['view', 'desktopAlive', 'desktopFollowsChrome', 'desktopMute', 'chromeFocused'])
         .catch(() => ({}));
     const local = { ...DEFAULTS, ...(view || {}) };
-    christmas = !!local.natal;
+    outfit = local.outfit;
     muted = local.mute || (desktopAlive && desktopMute);
     english = local.language === 'en';
     if (muted) bubble.hidden = true;
